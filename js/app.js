@@ -11,6 +11,8 @@
   let keyMap = {};
   let shiftKeys = { left: null, right: null };
   let spaceKey = null;
+  let keyEls = [];
+  let handsSvg = null;
   let run = null;
   let ticker = null;
 
@@ -19,7 +21,7 @@
       const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
       if (data && data.progress) { return data; }
     } catch (e) { /* ignore corrupt or unavailable storage */ }
-    return { layout: 'qwertz', progress: {} };
+    return { layout: 'qwertz', progress: {}, hands: true };
   }
 
   function saveStore() {
@@ -65,11 +67,13 @@
     const kb = $('keyboard');
     kb.innerHTML = '';
     keyMap = {};
+    keyEls = [];
     const sideLabels = [[null, '⌫'], ['Tab', null], ['Caps', '⏎'], ['Shift', 'Shift']];
 
     layout.rows.forEach((row, ri) => {
       const rowEl = document.createElement('div');
       rowEl.className = 'kb-row';
+      keyEls.push([]);
       const [leftLabel, rightLabel] = sideLabels[ri];
       if (leftLabel) {
         const el = wideKey(leftLabel, 46 + ri * 14);
@@ -88,6 +92,7 @@
           ? '<span>' + escapeHtml(base.toUpperCase()) + '</span>'
           : '<span class="up">' + escapeHtml(shifted || '') + '</span><span>' + escapeHtml(base) + '</span>';
         rowEl.appendChild(el);
+        keyEls[ri].push(el);
         if (!layout.deadKeys.includes(base)) { keyMap[base] = { el, shift: false, finger }; }
         if (shifted && !layout.deadKeys.includes(shifted)) { keyMap[shifted] = { el, shift: true, finger }; }
       });
@@ -106,6 +111,83 @@
     spaceRow.appendChild(spaceKey);
     kb.appendChild(spaceRow);
     keyMap[' '] = { el: spaceKey, shift: false, finger: 8 };
+
+    handsSvg = document.createElementNS(SVG_NS, 'svg');
+    handsSvg.setAttribute('class', 'hands');
+    kb.appendChild(handsSvg);
+    kb.classList.toggle('with-hands', store.hands !== false);
+  }
+
+  /* ---------- Hand guide ---------- */
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function svgEl(name, attrs) {
+    const el = document.createElementNS(SVG_NS, name);
+    Object.keys(attrs).forEach(k => el.setAttribute(k, attrs[k]));
+    return el;
+  }
+
+  /**
+   * Draws both hands over the keyboard. Fingers rest on the home row;
+   * the finger for the next key (and the pinky for Shift) reaches to its key.
+   * `info` is the keyMap entry of the next char, or null for resting hands.
+   */
+  function drawHands(info) {
+    if (!handsSvg) { return; }
+    handsSvg.innerHTML = '';
+    if (store.hands === false) { return; }
+    const kb = $('keyboard');
+    const origin = kb.getBoundingClientRect();
+    if (origin.width === 0) { return; }
+    handsSvg.setAttribute('viewBox', '0 0 ' + origin.width + ' ' + origin.height);
+
+    const center = el => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left - origin.left + r.width / 2, y: r.top - origin.top + r.height / 2 };
+    };
+    const home = keyEls[2];
+    const u = home[0].getBoundingClientRect().width / 46; // scale factor relative to the default key size
+    const homeIdx = [0, 1, 2, 3, 6, 7, 8, 9];
+    const tips = homeIdx.map(i => center(home[i]));
+    const active = new Set();
+
+    if (info && info.finger < 8) {
+      tips[info.finger] = center(info.el);
+      active.add(info.finger);
+      if (info.shift) {
+        const pinky = info.finger < 4 ? 7 : 0;
+        tips[pinky] = center(pinky === 0 ? shiftKeys.left : shiftKeys.right);
+        active.add(pinky);
+      }
+    }
+
+    const space = center(spaceKey);
+    const palmY = space.y + 78 * u;
+    const lengths = [0.86, 0.96, 1, 0.94]; // relative finger reach, pinky..index
+    [0, 1].forEach(hand => {
+      const fingers = hand === 0 ? [0, 1, 2, 3] : [7, 6, 5, 4]; // pinky..index
+      const dir = hand === 0 ? 1 : -1; // direction from pinky towards thumb
+      const restX = fingers.reduce((sum, f) => sum + center(home[homeIdx[f]]).x, 0) / 4;
+      const palm = { x: restX + dir * 6 * u, y: palmY };
+      const g = svgEl('g', { class: 'hand' });
+      g.appendChild(svgEl('ellipse', { cx: palm.x, cy: palm.y, rx: 74 * u, ry: 44 * u, class: 'palm' }));
+
+      fingers.forEach((f, i) => {
+        const knuckle = { x: palm.x + dir * (-54 + i * 34) * u, y: palm.y - (26 + 10 * lengths[i]) * u };
+        g.appendChild(svgEl('line', {
+          x1: knuckle.x, y1: knuckle.y, x2: tips[f].x, y2: tips[f].y,
+          'stroke-width': (i === 0 ? 17 : 20) * u, class: 'finger' + (active.has(f) ? ' active' : '')
+        }));
+      });
+
+      const thumbActive = info && info.finger === 8 && hand === 1;
+      g.appendChild(svgEl('line', {
+        x1: palm.x + dir * 58 * u, y1: palm.y - 8 * u, x2: space.x - dir * 52 * u, y2: space.y + 4 * u,
+        'stroke-width': 22 * u, class: 'finger' + (thumbActive ? ' active' : '')
+      }));
+      handsSvg.appendChild(g);
+    });
   }
 
   function wideKey(label, width) {
@@ -186,8 +268,8 @@
       span.textContent = ch === ' ' ? ' ' : ch;
       run.spans.push(span);
       if (ch === ' ') {
+        word.appendChild(span); // keep the space at the end of the line, never at the start of the next one
         textEl.appendChild(word);
-        textEl.appendChild(span);
         textEl.appendChild(document.createTextNode('​'));
         word = document.createElement('span');
         word.style.whiteSpace = 'nowrap';
@@ -215,6 +297,7 @@
 
     const ch = expectedChar();
     const info = ch === undefined ? null : keyMap[ch];
+    drawHands(info || null);
     if (!info) { $('fingerHint').textContent = ''; return; }
     info.el.classList.add('next');
     let hint = window.TYPER_FINGER_NAMES[info.finger];
@@ -335,6 +418,17 @@
       renderHome();
     }
   });
+
+  const handsToggle = $('handsToggle');
+  handsToggle.checked = store.hands !== false;
+  handsToggle.addEventListener('change', () => {
+    store.hands = handsToggle.checked;
+    saveStore();
+    handsToggle.blur();
+    $('keyboard').classList.toggle('with-hands', store.hands);
+    if (run) { updateCursor(); }
+  });
+  window.addEventListener('resize', () => { if (run) { updateCursor(); } });
 
   const select = $('layoutSelect');
   Object.keys(window.TYPER_LAYOUTS).forEach(id => {
