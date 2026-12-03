@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Typer – Tipptrainer</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <button id="homeBtn" class="brand" type="button" title="Zur Übersicht">⌨ Typer</button>
+    <div class="topbar-right">
+      <span id="summary" class="summary"></span>
+      <label class="layout-select">
+        Tastatur
+        <select id="layoutSelect"></select>
+      </label>
+    </div>
+  </header>
+
+  <main>
+    <section id="homeView" class="view">
+      <h1>Kursübersicht</h1>
+      <p class="hint">Wähle eine Lektion. Sterne gibt es für Genauigkeit: ★ ab 80&nbsp;%, ★★ ab 90&nbsp;%, ★★★ ab 96&nbsp;%.</p>
+      <div id="stages"></div>
+      <button id="resetBtn" class="link-btn" type="button">Fortschritt zurücksetzen</button>
+    </section>
+
+    <section id="lessonView" class="view" hidden>
+      <div class="lesson-head">
+        <h1 id="lessonTitle"></h1>
+        <div class="stats">
+          <div><span id="statWpm">0</span><small>WPM</small></div>
+          <div><span id="statAcc">100</span><small>% genau</small></div>
+          <div><span id="statTime">0:00</span><small>Zeit</small></div>
+        </div>
+      </div>
+      <div class="progress"><div id="progressBar"></div></div>
+      <div id="text" class="text" aria-live="off"></div>
+      <p id="fingerHint" class="finger-hint"></p>
+      <div id="keyboard" class="keyboard" aria-hidden="true"></div>
+      <p class="hint">Einfach lostippen. <kbd>Esc</kbd> = Übersicht</p>
+    </section>
+  </main>
+
+  <div id="result" class="overlay" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+      <h2 id="resultTitle">Lektion geschafft!</h2>
+      <div id="resultStars" class="stars big"></div>
+      <div class="stats result-stats">
+        <div><span id="resWpm"></span><small>WPM</small></div>
+        <div><span id="resAcc"></span><small>% genau</small></div>
+        <div><span id="resTime"></span><small>Zeit</small></div>
+      </div>
+      <div class="dialog-actions">
+        <button id="retryBtn" type="button">Wiederholen</button>
+        <button id="overviewBtn" type="button">Übersicht</button>
+        <button id="nextBtn" class="primary" type="button">Weiter ⏎</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/layouts.js"></script>
+  <script src="js/words.js"></script>
+  <script src="js/lessons.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
