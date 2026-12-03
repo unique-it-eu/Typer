@@ -115,7 +115,6 @@
     handsSvg = document.createElementNS(SVG_NS, 'svg');
     handsSvg.setAttribute('class', 'hands');
     kb.appendChild(handsSvg);
-    kb.classList.toggle('with-hands', store.hands !== false);
   }
 
   /* ---------- Hand guide ---------- */
@@ -129,63 +128,104 @@
   }
 
   /**
-   * Draws both hands over the keyboard. Fingers rest on the home row;
-   * the finger for the next key (and the pinky for Shift) reaches to its key.
+   * Draws both hands over the keyboard as outlined silhouettes.
+   * Fingers rest on the home row; for the next key the whole hand shifts
+   * towards it and the responsible finger (plus the pinky for Shift) is highlighted.
    * `info` is the keyMap entry of the next char, or null for resting hands.
+   *
+   * Every shape is drawn twice (outline layer below, fill layer on top), which
+   * merges palm and fingers into one silhouette with a single contour.
    */
   function drawHands(info) {
     if (!handsSvg) { return; }
     handsSvg.innerHTML = '';
-    if (store.hands === false) { return; }
     const kb = $('keyboard');
+    if (store.hands === false) { kb.style.paddingBottom = ''; return; }
+    const home = keyEls[2];
+    const keyWidth = home[0].getBoundingClientRect().width;
+    if (keyWidth === 0) { return; }
+    const u = keyWidth / 46; // scale factor relative to the default key size
+    kb.style.paddingBottom = Math.round(120 * u) + 'px';
     const origin = kb.getBoundingClientRect();
-    if (origin.width === 0) { return; }
     handsSvg.setAttribute('viewBox', '0 0 ' + origin.width + ' ' + origin.height);
 
     const center = el => {
       const r = el.getBoundingClientRect();
       return { x: r.left - origin.left + r.width / 2, y: r.top - origin.top + r.height / 2 };
     };
-    const home = keyEls[2];
-    const u = home[0].getBoundingClientRect().width / 46; // scale factor relative to the default key size
     const homeIdx = [0, 1, 2, 3, 6, 7, 8, 9];
-    const tips = homeIdx.map(i => center(home[i]));
-    const active = new Set();
+    const homeTips = homeIdx.map(i => center(home[i]));
+    const target = {};                 // finger index -> key centre it has to reach
+    const shift = [{ x: 0, y: 0 }, { x: 0, y: 0 }]; // how far each hand moves off the home row
 
+    const reach = (finger, el) => {
+      const t = center(el);
+      const hand = finger < 4 ? 0 : 1;
+      target[finger] = t;
+      shift[hand] = { x: (t.x - homeTips[finger].x) * 0.6, y: (t.y - homeTips[finger].y) * 0.6 };
+    };
     if (info && info.finger < 8) {
-      tips[info.finger] = center(info.el);
-      active.add(info.finger);
+      reach(info.finger, info.el);
       if (info.shift) {
-        const pinky = info.finger < 4 ? 7 : 0;
-        tips[pinky] = center(pinky === 0 ? shiftKeys.left : shiftKeys.right);
-        active.add(pinky);
+        if (info.finger < 4) { reach(7, shiftKeys.right); } else { reach(0, shiftKeys.left); }
       }
     }
 
+    // Local hand geometry (left hand; mirrored for the right one). Origin = palm centre.
+    const knuckles = [[-78, -34], [-33, -50], [12, -54], [55, -46]]; // pinky..index
+    const widths = [26, 30, 31, 31];
     const space = center(spaceKey);
-    const palmY = space.y + 78 * u;
-    const lengths = [0.86, 0.96, 1, 0.94]; // relative finger reach, pinky..index
+    const homeY = homeTips[0].y;
+
     [0, 1].forEach(hand => {
       const fingers = hand === 0 ? [0, 1, 2, 3] : [7, 6, 5, 4]; // pinky..index
-      const dir = hand === 0 ? 1 : -1; // direction from pinky towards thumb
-      const restX = fingers.reduce((sum, f) => sum + center(home[homeIdx[f]]).x, 0) / 4;
-      const palm = { x: restX + dir * 6 * u, y: palmY };
-      const g = svgEl('g', { class: 'hand' });
-      g.appendChild(svgEl('ellipse', { cx: palm.x, cy: palm.y, rx: 74 * u, ry: 44 * u, class: 'palm' }));
+      const dir = hand === 0 ? 1 : -1;
+      const restX = fingers.reduce((sum, f) => sum + homeTips[f].x, 0) / 4;
+      const palm = { x: restX + dir * 8 * u + shift[hand].x, y: homeY + 146 * u + shift[hand].y };
+      const P = (x, y) => (palm.x + dir * x * u).toFixed(1) + ',' + (palm.y + y * u).toFixed(1);
+      const shapes = [];
 
-      fingers.forEach((f, i) => {
-        const knuckle = { x: palm.x + dir * (-54 + i * 34) * u, y: palm.y - (26 + 10 * lengths[i]) * u };
-        g.appendChild(svgEl('line', {
-          x1: knuckle.x, y1: knuckle.y, x2: tips[f].x, y2: tips[f].y,
-          'stroke-width': (i === 0 ? 17 : 20) * u, class: 'finger' + (active.has(f) ? ' active' : '')
-        }));
+      shapes.push({
+        tag: 'path', cls: 'palm', width: 0,
+        attrs: {
+          d: 'M' + P(-101, -14) + ' C' + P(-102, -46) + ' ' + P(-84, -60) + ' ' + P(-44, -66) +
+             ' C' + P(-4, -72) + ' ' + P(48, -72) + ' ' + P(76, -60) +
+             ' C' + P(96, -50) + ' ' + P(98, -18) + ' ' + P(94, 14) +
+             ' C' + P(90, 52) + ' ' + P(72, 84) + ' ' + P(68, 124) +
+             ' L' + P(68, 420) + ' L' + P(-74, 420) + ' L' + P(-74, 124) +
+             ' C' + P(-76, 84) + ' ' + P(-100, 30) + ' ' + P(-101, -14) + ' Z'
+        }
       });
 
-      const thumbActive = info && info.finger === 8 && hand === 1;
-      g.appendChild(svgEl('line', {
-        x1: palm.x + dir * 58 * u, y1: palm.y - 8 * u, x2: space.x - dir * 52 * u, y2: space.y + 4 * u,
-        'stroke-width': 22 * u, class: 'finger' + (thumbActive ? ' active' : '')
-      }));
+      fingers.forEach((f, i) => {
+        const k = { x: palm.x + dir * knuckles[i][0] * u, y: palm.y + knuckles[i][1] * u };
+        const t = target[f] || { x: homeTips[f].x + shift[hand].x, y: homeTips[f].y + shift[hand].y };
+        const len = Math.hypot(t.x - k.x, t.y - k.y) || 1;
+        const ext = 6 * u; // let the fingertip cover the key centre
+        shapes.push({
+          tag: 'line', cls: 'finger' + (target[f] ? ' active' : ''), width: widths[i] * u,
+          attrs: { x1: k.x, y1: k.y, x2: t.x + (t.x - k.x) / len * ext, y2: t.y + (t.y - k.y) / len * ext }
+        });
+      });
+
+      const thumbActive = !!info && info.finger === 8 && hand === 1;
+      const tip = { x: palm.x + dir * 124 * u, y: Math.min(space.y + shift[hand].y + (thumbActive ? 0 : 8 * u), palm.y - 30 * u) };
+      shapes.push({
+        tag: 'polyline', cls: 'finger' + (thumbActive ? ' active' : ''), width: 34 * u,
+        attrs: { points: P(58, 22) + ' ' + P(104, -10) + ' ' + tip.x.toFixed(1) + ',' + tip.y.toFixed(1) }
+      });
+
+      const g = svgEl('g', { class: 'hand' });
+      ['o', 'f'].forEach(layer => {
+        // Fill layer: palm last, so it hides the finger roots (keeps a highlighted finger from showing inside the palm).
+        const ordered = layer === 'f' ? shapes.slice(1).concat(shapes[0]) : shapes;
+        ordered.forEach(sh => {
+          const el = svgEl(sh.tag, sh.attrs);
+          el.setAttribute('class', layer + ' ' + sh.cls);
+          el.setAttribute('stroke-width', sh.width + (layer === 'o' ? 3 * u : 0));
+          g.appendChild(el);
+        });
+      });
       handsSvg.appendChild(g);
     });
   }
@@ -425,7 +465,6 @@
     store.hands = handsToggle.checked;
     saveStore();
     handsToggle.blur();
-    $('keyboard').classList.toggle('with-hands', store.hands);
     if (run) { updateCursor(); }
   });
   window.addEventListener('resize', () => { if (run) { updateCursor(); } });

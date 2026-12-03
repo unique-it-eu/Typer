@@ -9,6 +9,7 @@
   --bad: #d64545;
   --warn: #c98a00;
   --key: #eef0f4;
+  --hand-line: #6f7786; --hand-fill: #f6f7f9; --hand-active: #9dbdf8;
   --f0: #e57373; --f1: #f0a35e; --f2: #e6c84f; --f3: #7cc576;
   --f4: #5cc0c0; --f5: #6c9ff0; --f6: #a487e8; --f7: #e07fc0; --f8: #9aa3b2;
 }
@@ -16,6 +17,7 @@
   :root {
     --bg: #14171d; --panel: #1e222b; --text: #e8ebf1; --muted: #98a1b3;
     --border: #323846; --key: #2a2f3b; --accent: #6c9ff0;
+    --hand-line: #aab2c2; --hand-fill: #4a5162; --hand-active: #3d67b8;
   }
 }
 * { box-sizing: border-box; }
@@ -82,11 +84,15 @@ h1 { font-size: 1.4rem; margin: .2rem 0 .6rem; }
 .finger-hint { text-align: center; min-height: 1.5em; margin: .8rem 0 .4rem; font-weight: 600; }
 
 .keyboard { display: flex; flex-direction: column; gap: 6px; align-items: center; user-select: none; position: relative; width: max-content; max-width: 100%; margin: 0 auto; }
-.keyboard.with-hands { padding-bottom: 100px; }
-.hands { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-.hands .palm { fill: var(--muted); fill-opacity: .22; stroke: var(--muted); stroke-opacity: .6; stroke-width: 1.5; }
-.hands .finger { stroke: var(--muted); stroke-opacity: .32; stroke-linecap: round; }
-.hands .finger.active { stroke: var(--accent); stroke-opacity: .6; }
+.hands { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+.hand { opacity: .6; }
+.hand .o, .hand .f { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.hand .o { stroke: var(--hand-line); }
+.hand .f { stroke: var(--hand-fill); }
+.hand .o.palm { fill: var(--hand-line); }
+.hand .f.palm { fill: var(--hand-fill); stroke: none; }
+.hand .o.active { stroke: var(--accent); }
+.hand .f.active { stroke: var(--hand-active); }
 .hands-toggle { float: right; cursor: pointer; }
 .kb-row { display: flex; gap: 6px; }
 .key {
@@ -118,6 +124,5 @@ h1 { font-size: 1.4rem; margin: .2rem 0 .6rem; }
   .key { width: 28px; height: 32px; font-size: .7rem; }
   .key .up { display: none; }
   .kb-row, .keyboard { gap: 3px; }
-  .keyboard.with-hands { padding-bottom: 64px; }
   .text { font-size: 1.2rem; }
 }
